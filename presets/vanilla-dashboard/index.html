@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="ko" data-theme="light" data-theme-mode="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f8fa" id="meta-theme">
+<title>팀 아이너스 · 운영 대시보드</title>
+<!--
+  팀 아이너스 단일 파일 대시보드 프리셋 (v1)
+  - 빌드 없음 · 외부 CDN 없음 · 오프라인 동작
+  - 3단 테마: 시스템 / 라이트 / 다크 (localStorage 'ainus.theme')
+  - 데이터 연결 지점: 아래 <script> 끝의 DATA 객체 하나만 교체하면 된다.
+    실서버는 GET /v1/health, GET /v1/ops/runs 로 채운다.
+-->
+<script>
+  /* 첫 페인트 전에 테마를 확정해 깜빡임(FOUC)을 막는다. */
+  (function () {
+    try {
+      var mode = localStorage.getItem('ainus.theme') || 'system';
+      var dark = mode === 'dark' ||
+        (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      var root = document.documentElement;
+      root.dataset.theme = dark ? 'dark' : 'light';
+      root.dataset.themeMode = mode;
+    } catch (e) { /* 저장소가 막혀 있으면 라이트로 간다 */ }
+  })();
+</script>
+<style>
+/* ==========================================================================
+   1. 디자인 토큰 — 라이트가 기본, 다크는 [data-theme="dark"] 한 블록만 덮는다.
+      컴포넌트는 토큰만 참조한다. 색을 컴포넌트에 직접 쓰지 않는다.
+   ========================================================================== */
+:root {
+  color-scheme: light;
+
+  /* 표면 */
+  --bg: #f6f8fa; --bg-soft: #eef1f5; --bg-card: #ffffff; --bg-elev: #f6f8fa; --bg-inset: #eef1f5;
+  /* 선 */
+  --line: #d8dee4; --line-soft: #e6eaef; --line-strong: #c2cad3;
+  /* 글자 */
+  --fg: #1f2328; --fg-2: #3d444d; --fg-dim: #5a636d; --fg-mute: #6e7681;
+  /* 상태색 */
+  --blue: #0969da; --blue-2: #218bff; --green: #1a7f37; --yellow: #9a6700; --red: #cf222e;
+  --on-solid: #ffffff;
+  /* 상태 배경(배지·칩) */
+  --tint-blue: #ddf4ff; --tint-green: #dafbe1; --tint-yellow: #fff8c5; --tint-red: #ffebe9; --tint-mute: #eaeef2;
+  --border-blue: #54aeff66; --border-green: #4ac26b66; --border-yellow: #d4a72c66; --border-red: #ff818266;
+  /* 초점·그림자 */
+  --ring: #0969da66;
+  --shadow: 0 1px 2px rgba(31, 35, 40, .05), 0 8px 24px rgba(31, 35, 40, .06);
+  /* 형태 */
+  --r: 16px; --r-sm: 12px; --r-xs: 8px; --pad: 16px; --gap: 12px;
+  /* 글꼴 — 한글은 Pretendard, 숫자는 tabular */
+  --font-sans: "Pretendard Variable", Pretendard, Inter, -apple-system, BlinkMacSystemFont,
+    "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "D2Coding", monospace;
+}
+
+/* 다크 — 실서버 webapp.py 의 기존 팔레트를 그대로 승계한다. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0f14; --bg-soft: #11161d; --bg-card: #0f151c; --bg-elev: #151d27; --bg-inset: #0b0f14;
+  --line: #232a33; --line-soft: #1a2028; --line-strong: #31404f;
+  --fg: #e6edf3; --fg-2: #c9d1d9; --fg-dim: #9aa7b4; --fg-mute: #6e7681;
+  --blue: #2f81f7; --blue-2: #58a6ff; --green: #3fb950; --yellow: #d29922; --red: #f85149;
+  --on-solid: #0b0f14;
+  --tint-blue: #12253c; --tint-green: #12261a; --tint-yellow: #2b2410; --tint-red: #2d1414; --tint-mute: #1a2028;
+  --border-blue: #2f81f766; --border-green: #3fb95066; --border-yellow: #d2992266; --border-red: #f8514966;
+  --ring: #2f81f7aa;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 12px 32px rgba(0, 0, 0, .38);
+}
+
+/* ==========================================================================
+   2. 기본
+   ========================================================================== */
+*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-width: 320px;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -.005em;
+  word-break: keep-all;            /* 한국어 어절 단위 줄바꿈 */
+  overflow-wrap: anywhere;         /* 해시·URL 은 예외적으로 아무 데서나 */
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition: background-color .18s ease, color .18s ease;
+}
+h1, h2, h3 { margin: 0; font-weight: 800; letter-spacing: -.02em; }
+p { margin: 0; }
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 4px; }
+
+/* 숫자는 언제나 등폭 — 값이 갱신돼도 폭이 흔들리지 않는다. */
+.num, .mono, time, .kpi-v, .tl-hash, .uptime-pct, .badge-count {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "cv01" 1;
+}
+.mono { font-family: var(--font-mono); font-size: .92em; letter-spacing: -.01em; }
+
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(12px, 2.4vw, 24px);
+  display: grid;
+  gap: var(--gap);
+}
+
+/* ==========================================================================
+   3. 상단 바
+   ========================================================================== */
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--gap);
+  align-items: center;
+}
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand .mark {
+  width: 34px; height: 34px; flex: 0 0 auto;
+  border-radius: 10px;
+  background: linear-gradient(160deg, var(--blue) 0%, var(--blue-2) 100%);
+  display: grid; place-items: center;
+  color: #fff; font-weight: 900; font-size: 15px; letter-spacing: -.04em;
+}
+.brand-txt { min-width: 0; }
+.brand h1 { font-size: clamp(16px, 2.6vw, 19px); line-height: 1.25; }
+.brand .sub {
+  font-size: 11.5px; color: var(--fg-mute); letter-spacing: .01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+.status {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 11px; border-radius: 999px;
+  background: var(--tint-green); border: 1px solid var(--border-green); color: var(--green);
+  font-size: 11.5px; font-weight: 800; white-space: nowrap;
+}
+.status .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.status.is-warn { background: var(--tint-yellow); border-color: var(--border-yellow); color: var(--yellow); }
+.status.is-down { background: var(--tint-red); border-color: var(--border-red); color: var(--red); }
+@media (prefers-reduced-motion: no-preference) {
+  .status.is-live .dot { animation: pulse 2.4s ease-in-out infinite; }
+}
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* 3단 테마 토글 — 세그먼트 컨트롤 */
+.seg {
+  display: inline-flex; align-items: center;
+  padding: 3px; gap: 2px;
+  background: var(--bg-soft); border: 1px solid var(--line); border-radius: 10px;
+}
+.seg button {
+  appearance: none; border: 0; background: transparent; color: var(--fg-mute);
+  font: inherit; font-size: 11.5px; font-weight: 700; letter-spacing: -.01em;
+  padding: 5px 9px; border-radius: 7px; cursor: pointer; white-space: nowrap;
+}
+.seg button:hover { color: var(--fg-2); }
+.seg button[aria-pressed="true"] {
+  background: var(--bg-card); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
+}
+.stamp { font-size: 11px; color: var(--fg-mute); white-space: nowrap; }
+
+/* ==========================================================================
+   4. 카드 공통
+   ========================================================================== */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: var(--pad);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.card-head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin-bottom: 10px;
+}
+.card-head h2 { font-size: 12.5px; color: var(--fg-dim); letter-spacing: .02em; font-weight: 800; }
+.card-head .hint { font-size: 11px; color: var(--fg-mute); white-space: nowrap; }
+
+/* ==========================================================================
+   5. KPI — 4열 / 2열(≤720) / 2열 축소(≤400)
+   ========================================================================== */
+.kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
+.kpi { display: flex; flex-direction: column; gap: 6px; }
+.kpi-label { font-size: 11.5px; color: var(--fg-dim); font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.kpi-label .pip { width: 6px; height: 6px; border-radius: 50%; background: var(--fg-mute); }
+.kpi.ok .pip { background: var(--green); } .kpi.run .pip { background: var(--blue); }
+.kpi.wait .pip { background: var(--yellow); } .kpi.fail .pip { background: var(--red); }
+.kpi-v {
+  font-family: var(--font-mono); font-size: clamp(26px, 5vw, 34px); font-weight: 700;
+  line-height: 1.05; letter-spacing: -.02em; white-space: nowrap;   /* 12.4k 가 쪼개지지 않게 */
+}
+.kpi-v .unit { font-size: .5em; font-weight: 700; color: var(--fg-mute); margin-left: 2px; letter-spacing: 0; }
+.kpi-meta { font-size: 11px; color: var(--fg-mute); }
+.kpi-meta b { color: var(--fg-2); font-weight: 700; }
+
+/* ==========================================================================
+   6. 가동 시간 막대 + 타임라인
+   ========================================================================== */
+.uptime-grid { display: flex; gap: 3px; align-items: stretch; height: 30px; }
+.uptime-bar {
+  flex: 1 1 0; min-width: 3px; border-radius: 3px;
+  background: var(--tint-mute); border: 1px solid transparent;
+}
+.uptime-bar.up { background: var(--green); opacity: .85; }
+.uptime-bar.down { background: var(--red); }
+.uptime-bar.partial { background: var(--yellow); }
+.uptime-bar.none { background: var(--line-soft); }
+.uptime-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; font-size: 11px; color: var(--fg-mute); }
+.uptime-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; vertical-align: 0; }
+.uptime-pct { font-family: var(--font-mono); font-weight: 700; color: var(--fg-2); }
+
+.timeline { list-style: none; margin: 0; padding: 0; display: grid; }
+.tl-row {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: 10px; align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.tl-row:first-child { border-top: 0; padding-top: 2px; }
+.tl-time { font-family: var(--font-mono); font-size: 11.5px; color: var(--fg-mute); white-space: nowrap; }
+.tl-main { min-width: 0; }
+.tl-title { font-size: 13px; font-weight: 700; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-meta { font-size: 11px; color: var(--fg-mute); margin-top: 2px; display: flex; gap: 8px; flex-wrap: wrap; }
+.tl-meta .tl-hash { color: var(--fg-dim); }
+.tl-side { display: flex; align-items: center; gap: 8px; }
+
+/* 상태 배지 — 라벨 + k/M 축약 카운트 */
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11px; font-weight: 800; letter-spacing: -.01em;
+  padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+  background: var(--tint-mute); color: var(--fg-dim); border: 1px solid var(--line);
+}
+.badge.ok { background: var(--tint-green); color: var(--green); border-color: var(--border-green); }
+.badge.fail { background: var(--tint-red); color: var(--red); border-color: var(--border-red); }
+.badge.run { background: var(--tint-blue); color: var(--blue); border-color: var(--border-blue); }
+.badge.wait { background: var(--tint-yellow); color: var(--yellow); border-color: var(--border-yellow); }
+.badge-count { font-family: var(--font-mono); opacity: .85; font-weight: 700; }
+
+/* 2단(태블릿) */
+@media (max-width: 860px) {
+  .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* 1단(휴대폰) — 360px 기준 */
+@media (max-width: 560px) {
+  :root { --pad: 14px; --gap: 10px; }
+  .top { grid-template-columns: minmax(0, 1fr); }
+  .top-right { justify-content: flex-start; }
+  .tl-row { grid-template-columns: 76px minmax(0, 1fr); row-gap: 4px; }
+  .tl-side { grid-column: 2; justify-content: flex-start; }
+  .tl-title { white-space: normal; }
+}
+@media (max-width: 400px) {
+  body { font-size: 13.5px; }
+  .kpi-v { font-size: 26px; }
+  .brand .mark { width: 30px; height: 30px; border-radius: 9px; font-size: 13px; }
+  .seg button { padding: 5px 7px; font-size: 11px; }
+}
+
+/* 모션 최소화 */
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+/* 인쇄 */
+@media print {
+  body { background: #fff; color: #000; }
+  .seg, .status { border-color: #999; }
+  .card { box-shadow: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ── 상단 ───────────────────────────────────────────────────────────── -->
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">AIN</div>
+      <div class="brand-txt">
+        <h1>팀 아이너스 <span class="mono" style="font-size:.72em;color:var(--fg-mute);font-weight:700">v3.1.0</span></h1>
+        <p class="sub">M1 Pro 작업 서버 · 영희 · 철수 · 실시간 운영 현황</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span class="status is-live" id="status" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span><span id="status-text">정상 가동</span>
+      </span>
+      <div class="seg" role="group" aria-label="화면 테마">
+        <button type="button" data-mode="system" aria-pressed="true">자동</button>
+        <button type="button" data-mode="light" aria-pressed="false">라이트</button>
+        <button type="button" data-mode="dark" aria-pressed="false">다크</button>
+      </div>
+      <span class="stamp mono" id="stamp">-</span>
+    </div>
+  </header>
+
+  <!-- ── KPI ───────────────────────────────────────────────────────────── -->
+  <section class="card" aria-label="작업 현황 요약">
+    <div class="card-head">
+      <h2>작업 큐 · 오늘</h2>
+      <span class="hint" id="kpi-hint">최근 24시간</span>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi wait">
+        <span class="kpi-label"><span class="pip" aria-hidden="true"></span>대기</span>
+        <span class="kpi-v" data-count="7">7</span>
+        <span class="kpi-meta">가장 오래된 <b>3분 12초</b></span>
+      </div>
+      <div class="kpi run">
+        <span class="kpi-label"><span class="pip" aria-hidden="true"></span>실행 중</span>
+        <span class="kpi-v" data-count="2">2</span>
+        <span class="kpi-meta">동시 실행 한도 <b>4</b></span>
+      </div>
+      <div class="kpi ok">
+        <span class="kpi-label"><span class="pip" aria-hidden="true"></span>완료</span>
+        <span class="kpi-v" data-count="12432">12432</span>
+        <span class="kpi-meta">성공률 <b>99.2%</b></span>
+      </div>
+      <div class="kpi fail">
+        <span class="kpi-label"><span class="pip" aria-hidden="true"></span>실패</span>
+        <span class="kpi-v" data-count="98">98</span>
+        <span class="kpi-meta">재시도 대기 <b>3</b></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── 가동 시간 ─────────────────────────────────────────────────────── -->
+  <section class="card" aria-label="가동 시간">
+    <div class="card-head">
+      <h2>가동 시간 · 24회 점검</h2>
+      <span class="hint">가동률 <span class="uptime-pct" id="uptime-pct">99.6%</span></span>
+    </div>
+    <div class="uptime-grid" id="uptime" role="img" aria-label="최근 24회 건강 점검 결과"></div>
+    <div class="uptime-legend">
+      <span><i style="background:var(--green)" aria-hidden="true"></i>정상</span>
+      <span><i style="background:var(--yellow)" aria-hidden="true"></i>지연</span>
+      <span><i style="background:var(--red)" aria-hidden="true"></i>중단</span>
+      <span><i style="background:var(--line-soft)" aria-hidden="true"></i>기록 없음</span>
+      <span class="mono" style="margin-left:auto">p95 <span id="p95">412ms</span></span>
+    </div>
+  </section>
+
+  <!-- ── 배포 타임라인 ─────────────────────────────────────────────────── -->
+  <section class="card" aria-label="최근 배포">
+    <div class="card-head">
+      <h2>최근 배포</h2>
+      <span class="hint">deploy_watcher · 60초 주기</span>
+    </div>
+    <ul class="timeline" id="timeline">
+      <li class="tl-row">
+        <time class="tl-time" datetime="2026-12-05T14:39:00+09:00">12-05 14:39</time>
+        <div class="tl-main">
+          <div class="tl-title">feat(counter): 창 카운터·월별 로테이션</div>
+          <div class="tl-meta"><span class="tl-hash mono">cec49c6</span><span>PR #41</span><span>1분 12초</span></div>
+        </div>
+        <div class="tl-side"><span class="badge ok">성공</span></div>
+      </li>
+      <li class="tl-row">
+        <time class="tl-time" datetime="2026-12-05T11:04:00+09:00">12-05 11:04</time>
+        <div class="tl-main">
+          <div class="tl-title">fix(crd): Chrome 원격 데스크톱 자동복구</div>
+          <div class="tl-meta"><span class="tl-hash mono">08731d2</span><span>PR #7</span><span>48초</span></div>
+        </div>
+        <div class="tl-side"><span class="badge ok">성공</span></div>
+      </li>
+      <li class="tl-row">
+        <time class="tl-time" datetime="2026-12-05T05:12:00+09:00">12-05 05:12</time>
+        <div class="tl-main">
+          <div class="tl-title">chore(gmail): 보호 규칙 반영 · 실제 정리</div>
+          <div class="tl-meta"><span class="tl-hash mono">9e06907</span><span>PR #42</span><span>2분 03초</span></div>
+        </div>
+        <div class="tl-side"><span class="badge run">진행<span class="badge-count">82%</span></span></div>
+      </li>
+      <li class="tl-row">
+        <time class="tl-time" datetime="2026-12-04T22:41:00+09:00">12-04 22:41</time>
+        <div class="tl-main">
+          <div class="tl-title">ci: pytest 147 passed · 게이트 통과</div>
+          <div class="tl-meta"><span class="tl-hash mono">4b1f0aa</span><span>main</span><span>3분 27초</span></div>
+        </div>
+        <div class="tl-side">
+          <span class="badge fail">실패<span class="badge-count">1건</span></span>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <footer class="stamp" style="text-align:center;padding:4px 0 8px">
+    팀 아이너스 대시보드 프리셋 · 단일 파일 · 데이터 연결 지점은 소스 하단 <span class="mono">DATA</span>
+  </footer>
+</div>
+
+<script>
+/* ==========================================================================
+   A. 테마 3단 — 시스템 / 라이트 / 다크
+      시스템 모드는 prefers-color-scheme 을 실시간으로 따라간다.
+   ========================================================================== */
+(function theme() {
+  var root = document.documentElement;
+  var KEY = 'ainus.theme';
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  var meta = document.getElementById('meta-theme');
+  var buttons = Array.prototype.slice.call(document.querySelectorAll('.seg button'));
+
+  function resolve(mode) {
+    return mode === 'dark' || (mode === 'system' && mq.matches) ? 'dark' : 'light';
+  }
+  function paint(mode) {
+    var t = resolve(mode);
+    root.dataset.theme = t;
+    root.dataset.themeMode = mode;
+    if (meta) meta.setAttribute('content', t === 'dark' ? '#0b0f14' : '#f6f8fa');
+    buttons.forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    });
+  }
+  function choose(mode) {
+    try { localStorage.setItem(KEY, mode); } catch (e) {}
+    paint(mode);
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { choose(b.dataset.mode); });
+  });
+  var onChange = function () {
+    if (root.dataset.themeMode === 'system') paint('system');
+  };
+  if (mq.addEventListener) mq.addEventListener('change', onChange);
+  else if (mq.addListener) mq.addListener(onChange);
+
+  paint(root.dataset.themeMode || 'system');
+})();
+
+/* ==========================================================================
+   B. 숫자 축약 — 1,000 이상은 k, 999,950 이상은 M. 소수점은 최대 1자리.
+      1.0k → 1k, 12.0k → 12k, 1,234,567 → 1.2M
+   ========================================================================== */
+var fmt = {
+  abbrev: function (n) {
+    n = Number(n) || 0;
+    var sign = n < 0 ? '-' : '';
+    n = Math.abs(n);
+    if (n < 1000) return sign + String(Math.round(n));
+    if (n < 999950) {
+      var k = Math.round(n / 100) / 10;
+      return sign + (k >= 1000 ? '1M' : String(k).replace(/\.0$/, '')) + 'k';
+    }
+    return sign + (Math.round(n / 100000) / 10).toFixed(1).replace(/\.0$/, '') + 'M';
+  },
+  duration: function (s) {
+    s = Math.round(Number(s) || 0);
+    if (s < 60) return s + '초';
+    var m = Math.floor(s / 60), r = s % 60;
+    return r ? m + '분 ' + r + '초' : m + '분';
+  }
+};
+
+/* KPI 값에 축약 적용 — 원값은 title·aria-label 로 남긴다. */
+(function kpis() {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-count]'), function (el) {
+    var raw = Number(el.dataset.count) || 0;
+    el.textContent = fmt.abbrev(raw);
+    el.setAttribute('title', raw.toLocaleString('ko-KR'));
+    el.setAttribute('aria-label', raw.toLocaleString('ko-KR'));
+  });
+})();
+
+/* ==========================================================================
+   C. 가동 시간 막대 — 상태 배열 하나로 그린다.
+      실서버: GET /v1/ops/runs 또는 health_watch 이력을 이 배열로 변환.
+   ========================================================================== */
+(function uptime() {
+  var STATES = [
+    'up','up','up','up','up','up','up','up','up','up','up','up',
+    'up','up','partial','up','up','up','up','down','up','up','up','up'
+  ];
+  var box = document.getElementById('uptime');
+  var up = 0, counted = 0;
+  STATES.forEach(function (state, i) {
+    var d = document.createElement('div');
+    d.className = 'uptime-bar ' + state;
+    var ago = STATES.length - i;
+    d.title = ago + '회 전 · ' + ({ up: '정상', down: '중단', partial: '지연', none: '기록 없음' }[state] || state);
+    d.setAttribute('aria-label', d.title);
+    box.appendChild(d);
+    if (state !== 'none') { counted++; if (state !== 'down') up++; }
+  });
+  var pct = counted ? (up / counted * 100) : 0;
+  document.getElementById('uptime-pct').textContent = pct.toFixed(1).replace(/\.0$/, '') + '%';
+})();
+
+/* ==========================================================================
+   D. 서버 시각 — 마지막 갱신 시각을 1초마다 센다.
+      실서버는 /v1/health 의 server_time_utc 로 오프셋을 보정한다.
+   ========================================================================== */
+(function clock() {
+  var stamp = document.getElementById('stamp');
+  var last = Date.now();
+  function tick() {
+    var d = new Date(last);
+    stamp.textContent = '갱신 ' + d.toLocaleTimeString('ko-KR', { hour12: false });
+  }
+  tick();
+  setInterval(tick, 1000);
+  window.__ainusMarkRefresh = function () { last = Date.now(); tick(); };
+})();
+
+/* ==========================================================================
+   E. 데이터 연결 지점 — 이 객체만 서버 응답으로 교체하면 된다.
+      예: fetch('/v1/health').then(r => r.json()).then(render)
+   ========================================================================== */
+var DATA = {
+  health: { status: 'ok', version: '3.1.0', uptime_s: 1241 },
+  counts: { queued: 7, running: 2, succeeded: 12432, failed: 98 }
+};
+</script>
+</body>
+</html>
