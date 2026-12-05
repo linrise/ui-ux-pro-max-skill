@@ -110,6 +110,8 @@ a:hover { text-decoration: underline; }
   padding: clamp(12px, 2.4vw, 24px);
   display: grid;
   gap: var(--gap);
+  min-width: 0;
+  overflow-x: clip;      /* 360px 에서 삐져나오는 장식 요소가 가로 스크롤을 만들지 않게 */
 }
 
 /* ==========================================================================
@@ -135,7 +137,7 @@ a:hover { text-decoration: underline; }
   font-size: 11.5px; color: var(--fg-mute); letter-spacing: .01em;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 
 .status {
   display: inline-flex; align-items: center; gap: 6px;
@@ -167,6 +169,7 @@ a:hover { text-decoration: underline; }
   background: var(--bg-card); color: var(--fg); box-shadow: 0 1px 2px rgba(0, 0, 0, .12);
 }
 .stamp { font-size: 11px; color: var(--fg-mute); white-space: nowrap; }
+.foot { font-size: 11px; color: var(--fg-mute); text-align: center; padding: 4px 0 8px; line-height: 1.6; }
 
 /* ==========================================================================
    4. 카드 공통
@@ -260,6 +263,7 @@ a:hover { text-decoration: underline; }
   .tl-row { grid-template-columns: 76px minmax(0, 1fr); row-gap: 4px; }
   .tl-side { grid-column: 2; justify-content: flex-start; }
   .tl-title { white-space: normal; }
+  .stamp { white-space: normal; }
 }
 @media (max-width: 400px) {
   body { font-size: 13.5px; }
@@ -397,7 +401,7 @@ a:hover { text-decoration: underline; }
     </ul>
   </section>
 
-  <footer class="stamp" style="text-align:center;padding:4px 0 8px">
+  <footer class="foot">
     팀 아이너스 대시보드 프리셋 · 단일 파일 · 데이터 연결 지점은 소스 하단 <span class="mono">DATA</span>
   </footer>
 </div>
